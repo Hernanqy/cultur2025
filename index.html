@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Gestor de Contactos Cultura — Panel</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{ --bg:#0f172a; --panel:#0b1220; --panel-2:#0e1a2b; --muted:#9aa6b2; }
+body{ font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, 'Helvetica Neue', 'Noto Sans', sans-serif; background: var(--bg); }
+.glass{ background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01)); border: 1px solid rgba(255,255,255,0.06); box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+.card{ border-radius: 1rem; padding: 1.25rem; background: var(--panel); border: 1px solid rgba(255,255,255,0.06); }
+.btn{ display:inline-flex; align-items:center; gap:.5rem; padding:.5rem 1rem; border-radius: .75rem; font-size:.875rem; font-weight:600; transition:.2s; border:1px solid rgba(255,255,255,0.06); }
+.btn-primary{ background: linear-gradient(135deg, #1d4ed8, #2563eb); color:#fff; }
+.btn-ghost{ background: rgba(255,255,255,0.04); color: #e5e7eb; }
+.btn-ghost:hover{ background: rgba(255,255,255,0.08); }
+.input{ width:100%; padding:.5rem .75rem; border-radius:.75rem; font-size:.875rem; color:#e5e7eb; background:#0b1526; border:1px solid rgba(255,255,255,0.06); outline: none; }
+.input::placeholder{ color:#6b7a8b; }
+.table th{ text-align:left; font-size:11px; text-transform:uppercase; font-weight:700; color:#7a8a9c; }
+.table td{ font-size:.9rem; color:#e5e7eb; }
+.pill{ font-size:11px; padding:.25rem .6rem; border-radius:999px; background: rgba(255,255,255,0.06); color:#d1d5db; }
+.pill-yes{ background: rgba(34,197,94,.15); color:#86efac; }
+.pill-no{ background: rgba(239,68,68,.15); color:#fca5a5; }
+.sidebar a{ display:flex; align-items:center; gap:.75rem; padding:.5rem .75rem; border-radius:.75rem; font-size:.9rem; color:#cbd5e1; }
+.sidebar a:hover{ background: rgba(255,255,255,0.06); }
+</style>
+<!-- Libs -->
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body class="h-full text-slate-100">
+<div class="min-h-screen grid grid-cols-12 gap-0">
+<!-- Sidebar -->
+<aside class="col-span-12 md:col-span-3 xl:col-span-2 p-4 space-y-4">
+<div class="glass rounded-2xl p-4">
+<div class="flex items-center gap-3">
+<div class="w-11 h-11 rounded-full bg-gradient-to-br from-blue-600 to-emerald-500 grid place-items-center font-bold">C</div>
+<div>
+<div class="text-sm font-semibold">Contactos Cultura</div>
+<div class="text-[11px] text-slate-400">Panel administrativo</div>
+</div>
+</div>
+</div>
+<nav class="glass rounded-2xl p-3 sidebar">
+<a href="#dashboard">📊 <span>Dashboard</span></a>
+<a href="#tabla">📋 <span>Contactos</span></a>
+<a href="#lotes">🧩 <span>Dividir en lotes</span></a>
+<a href="#import">⬆️ <span>Importar / Exportar</span></a>
+</nav>
+</aside>
+
+<!-- Main -->
+<section class="col-span-12 md:col-span-9 xl:col-span-10 p-4 space-y-6">
+<!-- Topbar -->
+<div class="glass rounded-2xl p-4 flex items-center justify-between gap-3" id="dashboard">
+<div class="text-lg font-semibold">Hola, ¡bienvenido!</div>
+<div class="flex items-center gap-2 w-full max-w-xl">
+<input id="searchInput" class="input w-full" placeholder="Buscar contacto o rama…" />
+<label class="btn btn-ghost cursor-pointer">
+<input id="fileInput" type="file" class="hidden" accept=".xlsx,.xls" />
+📂 Importar
+</label>
+<button id="btnExportExcel" class="btn btn-primary">⬇ Exportar</button>
+</div>
+</div>
+
+<!-- KPIs + Gauges -->
+<div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
+<div class="card">
+<div class="text-[11px] text-slate-400 uppercase">Total</div>
+<div class="text-3xl font-semibold mt-1" id="statTotal">0</div>
+<canvas id="gaugeTotal" height="100" class="mt-2"></canvas>
+</div>
+<div class="card">
+<div class="text-[11px] text-slate-400 uppercase">Confirmados</div>
+<div class="text-3xl font-semibold mt-1" id="statConfirmados">0</div>
+<canvas id="gaugeConfirmados" height="100" class="mt-2"></canvas>
+</div>
+<div class="card">
+<div class="text-[11px] text-slate-400 uppercase">Invitados</div>
+<div class="text-3xl font-semibold mt-1" id="statInvitados">0</div>
+<canvas id="gaugeInvitados" height="100" class="mt-2"></canvas>
+</div>
+<div class="card">
+<div class="text-[11px] text-slate-400 uppercase">Ramas</div>
+<div class="text-3xl font-semibold mt-1" id="statRamas">0</div>
+<canvas id="gaugeRamas" height="100" class="mt-2"></canvas>
+</div>
+</div>
+
+<!-- Charts Row -->
+<div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
+<div class="card xl:col-span-2">
+<div class="text-sm font-semibold mb-3">Ramas (barras)</div>
+<canvas id="chartRama" height="130"></canvas>
+</div>
+<div class="card xl:col-span-1">
+<div class="text-sm font-semibold mb-3">Confirmados vs No confirmados</div>
+<canvas id="chartConfirmado" height="130"></canvas>
+</div>
+</div>
+
+<!-- Herramientas & Formulario -->
+<div class="grid grid-cols-1 xl:grid-cols-3 gap-4" id="import">
+<div class="card xl:col-span-2">
+<div class="text-sm font-semibold mb-3">Formulario</div>
+<form id="addForm" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+<input name="Nombre y apellido" class="input" placeholder="Nombre y apellido" required />
+<input name="Celular" class="input" placeholder="Celular" />
+<input name="Rama Artistica" class="input" placeholder="Rama artística" />
+<input name="Espacio Cultural" class="input" placeholder="Espacio cultural" />
+<select name="Invitado" class="input">
+<option value="">Invitado?</option>
+<option value="true">Sí</option>
+<option value="false">No</option>
+</select>
+<select name="Confirmado" class="input">
+<option value="">Confirmado?</option>
+<option value="true">Sí</option>
+<option value="false">No</option>
+</select>
+<div class="md:col-span-2 xl:col-span-4 flex gap-2">
+<button class="btn btn-primary">Guardar</button>
+<button type="reset" class="btn btn-ghost">Limpiar</button>
+</div>
+</form>
+<p class="text-[11px] text-slate-400 mt-2">Deduplicación por celular (últimos 10 dígitos) o por nombre normalizado.</p>
+</div>
+<div class="card" id="lotes">
+<div class="text-sm font-semibold mb-3">Dividir en lotes</div>
+<div class="flex gap-2">
+<input id="splitCount" type="number" min="2" value="3" class="input" />
+<button id="btnSplit" class="btn btn-ghost">Generar CSV</button>
+</div>
+<div class="flex gap-2 mt-3">
+<button id="btnExportCSV" class="btn btn-ghost">Exportar CSV</button>
+<button id="btnClear" class="btn btn-ghost" style="color:#fda4af">Limpiar local</button>
+</div>
+</div>
+</div>
+
+<!-- Tabla -->
+<div class="card" id="tabla">
+<div class="overflow-x-auto rounded-2xl">
+<table class="table min-w-full">
+<thead>
+<tr>
+<th class="py-2 px-2">#</th>
+<th class="py-2 px-2">Nombre y apellido</th>
+<th class="py-2 px-2">Celular</th>
+<th class="py-2 px-2">Rama artística</th>
+<th class="py-2 px-2">Espacio Cultural</th>
+<th class="py-2 px-2">Invitado</th>
+<th class="py-2 px-2">Confirmado</th>
+<th class="py-2 px-2">Acciones</th>
+</tr>
+</thead>
+<tbody id="tbody"></tbody>
+</table>
+</div>
+<div class="flex items-center justify-between mt-3 text-sm" style="color:#94a3b8">
+<div id="pagerInfo"></div>
+<div class="flex gap-2">
+<button id="prevPage" class="btn btn-ghost">Anterior</button>
+<button id="nextPage" class="btn btn-ghost">Siguiente</button>
+</div>
+</div>
+</div>
+</section>
+</div>
+<script>
+  // ===== Helpers =====
+  const removeAccents = (s) => s ? s.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : '';
+  const normName = (s) => removeAccents(String(s||'').trim().toLowerCase()).replace(/\s+/g,' ');
+  const digits = (s) => String(s||'').replace(/\D/g,'');
+  const phoneKey = (d) => d.length>=10? d.slice(-10) : (d.length>=8? d.slice(-8) : d);
+  const contactKey = (row) => {
+    const pk = phoneKey(digits(row['Celular']||''));
+    return pk || normName(row['Nombre y apellido']||row['Nombre']||'');
+  };
+  const coalesce = (...vals) => { for (const v of vals){ if (v!==undefined && v!==null && String(v).trim()!=='' && String(v).trim().toLowerCase()!=='nan') return v; } return ''; };
+
+  // ===== State =====
+  let contacts = []; let filtered = []; let page = 1; const pageSize = 20;
+  let chartRama, chartConfirmado, gaugeTotal, gaugeConfirmados, gaugeInvitados, gaugeRamas;
+
+  // ===== Stats & Gauges =====
+  function renderStats(){
+    const total = contacts.length;
+    const confirmados = contacts.filter(r => String(r['Confirmado']).toLowerCase()==='true' || r['Confirmado']===true).length;
+    const invitados = contacts.filter(r => String(r['Invitado']).toLowerCase()==='true' || r['Invitado']===true).length;
+    const ramasSet = new Set(contacts.map(r => (r['Rama Artistica']||'').trim()).filter(Boolean));
+    document.getElementById('statTotal').textContent = total;
+    document.getElementById('statConfirmados').textContent = confirmados;
+    document.getElementById('statInvitados').textContent = invitados;
+    document.getElementById('statRamas').textContent = ramasSet.size;
+
+    const makeGauge = (ctx, value, max=100) => new Chart(ctx, {
+      type:'doughnut',
+      data:{ labels:['',''], datasets:[{ data:[value, Math.max(0, max - value)], borderWidth:0, cutout:'70%' }] },
+      options:{ circumference:180, rotation:270, plugins:{legend:{display:false}}, responsive:true }
+    });
+    const pct = (a,b)=> b? Math.round((a/b)*100) : 0;
+
+    if(gaugeTotal) gaugeTotal.destroy(); gaugeTotal = makeGauge(document.getElementById('gaugeTotal'), 100, 100);
+    if(gaugeConfirmados) gaugeConfirmados.destroy(); gaugeConfirmados = makeGauge(document.getElementById('gaugeConfirmados'), pct(confirmados, total));
+    if(gaugeInvitados) gaugeInvitados.destroy(); gaugeInvitados = makeGauge(document.getElementById('gaugeInvitados'), pct(invitados, total));
+    if(gaugeRamas) gaugeRamas.destroy(); gaugeRamas = makeGauge(document.getElementById('gaugeRamas'), pct(ramasSet.size, Math.max(ramasSet.size, 10)));
+  }
+
+  // ===== Charts =====
+  function buildCharts(){
+    const ctx1 = document.getElementById('chartRama');
+    const ctx2 = document.getElementById('chartConfirmado');
+    const counts = {}; contacts.forEach(r=>{ const k=(r['Rama Artistica']||'Sin rama').trim()||'Sin rama'; counts[k]=(counts[k]||0)+1; });
+    const labels = Object.keys(counts); const data = Object.values(counts);
+    if(chartRama) chartRama.destroy();
+    chartRama = new Chart(ctx1, { type:'bar', data:{ labels, datasets:[{ data }] }, options:{ plugins:{legend:{display:false}}, scales:{ y:{ beginAtZero:true } } } });
+
+    const yes = contacts.filter(r => String(r['Confirmado']).toLowerCase()==='true' || r['Confirmado']===true).length;
+    const no = contacts.length - yes;
+    if(chartConfirmado) chartConfirmado.destroy();
+    chartConfirmado = new Chart(ctx2, { type:'doughnut', data:{ labels:['Confirmado','No confirmado'], datasets:[{ data:[yes, no] }] }, options:{ plugins:{legend:{position:'bottom'}} } });
+  }
+
+  // ===== Table =====
+  function renderTable(){
+    const tbody = document.getElementById('tbody'); tbody.innerHTML='';
+    const start = (page-1)*pageSize; const view = filtered.slice(start, start+pageSize);
+    view.forEach((r,i)=>{
+      const tr = document.createElement('tr'); tr.className='border-b border-white/5 hover:bg-white/5';
+      tr.innerHTML = `
+        <td class="py-2 px-2 text-slate-400">${start+i+1}</td>
+        <td class="py-2 px-2">${coalesce(r['Nombre y apellido'], r['Nombre'])}</td>
+        <td class="py-2 px-2">${r['Celular']||''}</td>
+        <td class="py-2 px-2">${r['Rama Artistica']||''}</td>
+        <td class="py-2 px-2">${r['Espacio Cultural']||''}</td>
+        <td class="py-2 px-2">${(String(r['Invitado']).toLowerCase()==='true'||r['Invitado']===true)?'<span class="pill pill-yes">Sí</span>':'<span class="pill pill-no">No</span>'}</td>
+        <td class="py-2 px-2">${(String(r['Confirmado']).toLowerCase()==='true'||r['Confirmado']===true)?'<span class="pill pill-yes">Sí</span>':'<span class="pill pill-no">No</span>'}</td>
+        <td class="py-2 px-2"><button class="btn btn-ghost" style="color:#fda4af" data-del="${contactKey(r)}">Borrar</button></td>`;
+      tbody.appendChild(tr);
+    });
+    document.getElementById('pagerInfo').textContent = `Mostrando ${view.length} de ${filtered.length} (página ${page} de ${Math.max(1, Math.ceil(filtered.length/pageSize))})`;
+  }
+
+  function applySearch(){
+    const q = normName(document.getElementById('searchInput').value||'');
+    filtered = !q ? [...contacts] : contacts.filter(r=>{
+      const fields = [ coalesce(r['Nombre y apellido'], r['Nombre']), r['Celular'], r['Rama Artistica'], r['Espacio Cultural'] ]
+        .map(v=> normName(String(v||''))).join(' ');
+      return fields.includes(q);
+    });
+    page = 1; renderTable();
+  }
+
+  function rebuildAll(){
+    contacts.sort((a,b)=> normName(coalesce(a['Nombre y apellido'], a['Nombre'])).localeCompare(normName(coalesce(b['Nombre y apellido'], b['Nombre']))));
+    localStorage.setItem('contactos_cultura', JSON.stringify(contacts));
+    renderStats(); buildCharts(); applySearch();
+  }
+
+  function dedupePush(row){
+    const normRow = {
+      'Nombre y apellido': coalesce(row['Nombre y apellido'], row['Nombre']),
+      'Celular': row['Celular'] || '',
+      'Rama Artistica': row['Rama Artistica'] || '',
+      'Espacio Cultural': row['Espacio Cultural'] || '',
+      'Invitado': (String(row['Invitado']).toLowerCase()==='true'||row['Invitado']===true)?true:false,
+      'Confirmado': (String(row['Confirmado']).toLowerCase()==='true'||row['Confirmado']===true)?true:false,
+      'Direccion': row['Direccion'] || row['Dirección'] || ''
+    };
+    const key = contactKey(normRow); const idx = contacts.findIndex(r=> contactKey(r)===key);
+    if(idx>=0){ contacts[idx] = { ...contacts[idx], ...Object.fromEntries(Object.entries(normRow).map(([k,v])=>[k, coalesce(v, contacts[idx][k])])) };
+    } else { contacts.push(normRow); }
+  }
+
+  // ===== Importador inteligente =====
+  async function loadWorkbook(file){
+    try{
+      const data = await file.arrayBuffer();
+      const wb = XLSX.read(data, { type:'array' });
+
+      // 1) Elegir la hoja con más filas
+      let bestSheetName = wb.SheetNames[0], bestLen = -1;
+      for(const sn of wb.SheetNames){
+        const ws = wb.Sheets[sn];
+        const arr = XLSX.utils.sheet_to_json(ws, { defval:'' });
+        if(arr.length > bestLen){ bestLen = arr.length; bestSheetName = sn; }
+      }
+      const ws = wb.Sheets[bestSheetName];
+
+      // 2) Lectura directa
+      let rows = XLSX.utils.sheet_to_json(ws, { defval:'', raw:false });
+
+      // 3) Si los encabezados salen "__EMPTY" o está vacío, detectar fila de títulos
+      const keysSample = Object.keys(rows[0]||{}).join(' ').toLowerCase();
+      const looksEmptyHeaders = /__empty/.test(keysSample) || keysSample.trim()==='';
+      if(!rows.length || looksEmptyHeaders){
+        const matrix = XLSX.utils.sheet_to_json(ws, { header:1, defval:'' }); // array de arrays
+        const norm0 = (s)=> removeAccents(String(s||'').toLowerCase().trim());
+        const hints = ['nombre','apellido','celular','telefono','teléfono','whatsapp','rama','actividad','disciplina','espacio','direccion','dirección','confirm','invit'];
+        let hdrIdx = -1;
+        for(let i=0;i<Math.min(matrix.length,25); i++){
+          const row = matrix[i];
+          const score = row.reduce((acc,cell)=> acc + (hints.some(h=> norm0(cell).includes(h))?1:0), 0);
+          if(score >= 2){ hdrIdx = i; break; }
+        }
+        if(hdrIdx>=0){
+          const header = matrix[hdrIdx].map(v=> String(v||''));
+          const dataRows = matrix.slice(hdrIdx+1);
+          rows = dataRows.map(r=>{ const obj={}; header.forEach((h,idx)=>{ if(h!=='') obj[h]=r[idx]??''; }); return obj; })
+                         .filter(o=> Object.values(o).some(v=> String(v).trim()!==''));
+        }
+      }
+
+      // 4) Mapear alias a columnas estándar
+      const norm = (s)=> removeAccents(String(s||'').toLowerCase().trim()).replace(/\s+/g,' ');
+      const nombreAlias     = ['nombre y apellido','nombre completo','contacto','nombre y apellidos','apellidonombre','apellido y nombre','nombre'];
+      const apellidoAlias   = ['apellido','apellidos'];
+      const celAlias        = ['celular','telefono','teléfono','telefono/whatsapp','telefono whatsapp','tel','telefono movil','teléfono móvil','movil','whatsapp','phone'];
+      const ramaAlias       = ['rama artistica','rama artística','rama artistica/actividad','rama','actividad artistica','actividad','disciplina','tipo de produccion','tipo de producción','produccion','producción artistica','produccion artistica'];
+      const espacioAlias    = ['espacio cultural','espacio','lugar','sala','direccion','dirección','barrio','zona'];
+      const invitadoAlias   = ['invitado','invite','invitacion','invitación'];
+      const confirmadoAlias = ['confirmado','confirmacion','confirmación','asistencia','asistio','asistió'];
+
+      const getFirst = (index, aliases)=>{ for (const a of aliases) if (index[a]!==undefined && index[a]!==null) return String(index[a]); return ''; };
+      const toBool = (v)=>{ const s = String(v||'').trim().toLowerCase(); return ['si','sí','true','1','x','ok'].includes(s); };
+
+      contacts = [];
+      for (const row of rows) {
+        const idx = {}; Object.entries(row).forEach(([k,v])=> idx[norm(k)] = v);
+
+        // Nombre completo (si vienen separados, unir)
+        let nombreCompleto = getFirst(idx, nombreAlias);
+        if (!nombreCompleto) {
+          const nom = getFirst(idx, ['nombre']);
+          const ape = getFirst(idx, apellidoAlias);
+          if (nom || ape) nombreCompleto = `${nom} ${ape}`.trim();
+        }
+
+        const celular   = getFirst(idx, celAlias);
+        const rama      = getFirst(idx, ramaAlias);
+        let   espacio   = getFirst(idx, ['espacio cultural']);
+        if (!espacio)   espacio = getFirst(idx, espacioAlias);
+        const invitado   = toBool(getFirst(idx, invitadoAlias));
+        const confirmado = toBool(getFirst(idx, confirmadoAlias));
+        const direccion  = getFirst(idx, ['direccion','dirección']);
+
+        const normalizedRow = {
+          'Nombre y apellido': nombreCompleto,
+          'Celular': celular,
+          'Rama Artistica': rama,
+          'Espacio Cultural': espacio,
+          'Invitado': invitado,
+          'Confirmado': confirmado,
+          'Direccion': direccion
+        };
+
+        const hasAny = Object.values(normalizedRow).some(v=> String(v).trim()!=='');
+        if (hasAny) dedupePush(normalizedRow);
+      }
+
+      rebuildAll();
+      if (!contacts.length) {
+        alert('No se detectaron filas con datos. Revisá que la primera fila tenga encabezados y que no haya filas vacías antes.');
+      }
+    }catch(err){
+      console.error(err);
+      alert('No se pudo leer el archivo. Guardalo como .xlsx y reintentá.');
+    }
+  }
+
+  // ===== Export =====
+  function exportExcel(){
+    if(!contacts.length) return alert('No hay datos para exportar.');
+    const ws = XLSX.utils.json_to_sheet(contacts);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Contactos');
+    const wbout = XLSX.write(wb, { bookType:'xlsx', type:'array' });
+    saveAs(new Blob([wbout], {type:'application/octet-stream'}), 'Contactos_Unificados.xlsx');
+  }
+
+  function exportCSVCurrent(){
+    if(!contacts.length) return alert('No hay datos para exportar.');
+    const headers = Object.keys(contacts[0]||{'Nombre y apellido':'','Celular':'','Rama Artistica':'','Espacio Cultural':'','Invitado':'','Confirmado':'','Direccion':''});
+    const lines = [headers.join(',')].concat(contacts.map(r => headers
+      .map(h => String(r[h]||'').replace(/"/g,'""'))
+      .map(v => /[",\n]/.test(v)? `"${v}"`: v).join(',')));
+    saveAs(new Blob([lines.join('\n')], {type:'text/csv;charset=utf-8'}), 'Contactos_Unificados.csv');
+  }
+
+  // ===== Events =====
+  document.getElementById('fileInput').addEventListener('change', (e)=>{ const f=e.target.files[0]; if(f) loadWorkbook(f); });
+  document.getElementById('btnExportExcel').addEventListener('click', exportExcel);
+  document.getElementById('btnExportCSV').addEventListener('click', exportCSVCurrent);
+  document.getElementById('btnClear').addEventListener('click', ()=>{ if(confirm('Borrar copia local?')){ localStorage.removeItem('contactos_cultura'); contacts=[]; filtered=[]; renderStats(); buildCharts(); renderTable(); } });
+  document.getElementById('searchInput').addEventListener('input', applySearch);
+
+  document.getElementById('addForm').addEventListener('submit', (e)=>{
+    e.preventDefault(); const fd = new FormData(e.target); const row = Object.fromEntries(fd.entries());
+    if(row['Invitado']==='true') row['Invitado']=true; if(row['Invitado']==='false') row['Invitado']=false;
+    if(row['Confirmado']==='true') row['Confirmado']=true; if(row['Confirmado']==='false') row['Confirmado']=false;
+    dedupePush(row); e.target.reset(); rebuildAll();
+  });
+
+  document.getElementById('tbody').addEventListener('click', (e)=>{
+    const btn = e.target.closest('button[data-del]'); if(btn){ const key = btn.getAttribute('data-del'); contacts = contacts.filter(r=> contactKey(r)!==key); rebuildAll(); }
+  });
+
+  document.getElementById('prevPage').addEventListener('click', ()=>{ if(page>1){ page--; renderTable(); } });
+  document.getElementById('nextPage').addEventListener('click', ()=>{ const maxP = Math.max(1, Math.ceil(filtered.length/pageSize)); if(page<maxP){ page++; renderTable(); } });
+
+  document.getElementById('btnSplit').addEventListener('click', ()=>{
+    const n = parseInt(document.getElementById('splitCount').value||'0',10);
+    if(!contacts.length) return alert('Primero cargá contactos.'); if(!n||n<2) return alert('Indicá un número de lotes (>=2).');
+    const per = Math.ceil(contacts.length / n);
+    for(let i=0;i<n;i++){
+      const part = contacts.slice(i*per, (i+1)*per); if(!part.length) continue;
+      const partLabeled = part.map(r=> ({...r, Lote:i+1}));
+      const headers = Object.keys(partLabeled[0]);
+      const lines = [headers.join(',')].concat(partLabeled.map(r => headers.map(h => String(r[h]||'').replace(/"/g,'""')).map(v => /[",\n]/.test(v)? `"${v}"`: v).join(',')));
+      saveAs(new Blob([lines.join('\n')], {type:'text/csv;charset=utf-8'}), `Contactos_Lote_${i+1}.csv`);
+    }
+  });
+
+  // Init from localStorage
+  (function(){
+    try{
+      const saved = JSON.parse(localStorage.getItem('contactos_cultura')||'[]');
+      if(saved && Array.isArray(saved) && saved.length){ contacts = saved; rebuildAll(); }
+    }catch(e){}
+  })();
+</script>
+
+</body>
+</html>
